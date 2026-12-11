@@ -116,7 +116,8 @@ O app tem um verificador de atualizações integrado:
 
 - menu **Atualizações → Verificar agora**;
 - **Verificar ao iniciar** (no máximo uma vez a cada 24 h, com aviso discreto);
-- **Configurar repositório...** (ex.: `seuusuario/TinyTaskPro`);
+- **Configurar repositório...** — já vem com `gfmir100/TinyTaskPro`; troque se
+  usar outro repositório;
 - **Abrir página de releases**.
 
 Ele consulta a última Release pública no GitHub, compara a versão da tag com a

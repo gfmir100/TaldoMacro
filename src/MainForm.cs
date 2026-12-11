@@ -202,7 +202,7 @@ namespace TinyTaskPro
             _continuous = _ini.GetInt("continuous", 0) != 0;
             _toolbarImage = _ini.Get("toolbar_image", "");
 
-            _updateRepo = _ini.Get("update_repo", "");
+            _updateRepo = _ini.Get("update_repo", "gfmir100/TinyTaskPro");
             _updateCheck = _ini.GetInt("update_check", 1) != 0;
             long.TryParse(_ini.Get("update_last", "0"), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out _updateLast);

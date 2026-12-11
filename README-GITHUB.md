@@ -109,7 +109,8 @@ Acompanhe em **Actions** e depois em **Releases** no GitHub.
 
 ## 5. Configure o repositório dentro do app
 
-No TinyTaskPro:
+O app já vem apontando para `gfmir100/TinyTaskPro`. Se você renomear o
+repositório ou fizer um fork, troque em:
 
 1. clique com o botão direito na barra;
 2. **Atualizações → Configurar repositório...**;
