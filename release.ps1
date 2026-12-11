@@ -42,8 +42,8 @@ $text = [regex]::Replace($text, 'AssemblyFileVersion\(".*?"\)', "AssemblyFileVer
 [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 
 # Build locally first; this catches compile errors before pushing.
-$running = Get-Process TinyTaskPro -ErrorAction SilentlyContinue
-if ($running) { throw "Feche o TinyTaskPro antes de publicar (o EXE esta em uso)." }
+$running = Get-Process TaldoMacro -ErrorAction SilentlyContinue
+if ($running) { throw "Feche o TaldoMacro antes de publicar (o EXE esta em uso)." }
 
 .\build.ps1
 

@@ -18,14 +18,14 @@ Este projeto já vem preparado para:
 
 No site do GitHub: **New repository**.
 
-- Nome sugerido: `TinyTaskPro`
+- Nome sugerido: `TaldoMacro`
 - Visibilidade: **Public** (recomendado para a verificação de atualizações)
 - Não precisa marcar "Add a README" (o projeto já tem).
 
 Anote o endereço, por exemplo:
 
 ```
-https://github.com/SEU_USUARIO/TinyTaskPro
+https://github.com/SEU_USUARIO/TaldoMacro
 ```
 
 ---
@@ -62,14 +62,14 @@ gh auth login
 
 ## 3. Primeiro envio do projeto
 
-Na pasta `TinyTaskPro`:
+Na pasta `TaldoMacro`:
 
 ```powershell
 git init
 git add .
-git commit -m "TinyTaskPro 1.0.0"
+git commit -m "TaldoMacro 2.0.0"
 git branch -M main
-git remote add origin https://github.com/SEU_USUARIO/TinyTaskPro.git
+git remote add origin https://github.com/SEU_USUARIO/TaldoMacro.git
 git push -u origin main
 ```
 
@@ -83,25 +83,25 @@ GitHub. Depois disso os próximos `push` são automáticos.
 
 ## 4. Publique a primeira versão
 
-Feche o TinyTaskPro antes de publicar (o EXE não pode estar em uso).
+Feche o TaldoMacro antes de publicar (o EXE não pode estar em uso).
 
 ```powershell
-.\release.ps1 -Version 1.0.0
+.\release.ps1 -Version 2.0.0
 ```
 
 O script:
 
 1. grava a versão em `src/AssemblyInfo.cs`;
 2. compila localmente (para pegar erro antes de enviar);
-3. faz commit e cria a tag `v1.0.0`;
+3. faz commit e cria a tag `v2.0.0`;
 4. envia a branch e a tag para o GitHub.
 
 A tag dispara o workflow `.github/workflows/release.yml`, que:
 
 - injeta a versão da tag no `AssemblyInfo.cs`;
 - compila com o `build.ps1`;
-- gera `TinyTaskPro-v1.0.0.zip`;
-- cria a Release com `TinyTaskPro.exe` e o ZIP.
+- gera `TaldoMacro-v2.0.0.zip`;
+- cria a Release com `TaldoMacro.exe` e o ZIP.
 
 Acompanhe em **Actions** e depois em **Releases** no GitHub.
 
@@ -109,12 +109,12 @@ Acompanhe em **Actions** e depois em **Releases** no GitHub.
 
 ## 5. Configure o repositório dentro do app
 
-O app já vem apontando para `gfmir100/TinyTaskPro`. Se você renomear o
+O app já vem apontando para `gfmir100/TaldoMacro`. Se você renomear o
 repositório ou fizer um fork, troque em:
 
 1. clique com o botão direito na barra;
 2. **Atualizações → Configurar repositório...**;
-3. informe `SEU_USUARIO/TinyTaskPro` (só isso, sem `https://github.com/`);
+3. informe `SEU_USUARIO/TaldoMacro` (só isso, sem `https://github.com/`);
 4. opcional: deixe **Verificar ao iniciar** marcado;
 5. use **Atualizações → Verificar agora**.
 
@@ -136,22 +136,74 @@ Na primeira vez ele deve dizer que você está na versão mais recente.
 5. Deve aparecer o diálogo com a versão nova, as notas e os botões
    **Baixar atualização** / **Página da release**.
 
-O download abre no navegador; feche o app, substitua o `TinyTaskPro.exe` e abra
+O download abre no navegador; feche o app, substitua o `TaldoMacro.exe` e abra
 de novo. (Não fazemos substituição automática do EXE em execução para evitar
 bloqueios e risco de corromper o arquivo.)
+
+---
+
+## 7. Licenças (30 dias)
+
+O app exige uma licença assinada. A chave pública já está no código; a privada
+fica **fora do repositório** em:
+
+```
+C:\Users\Administrator\Documents\TaldoMacro-keys\license-private.xml
+```
+
+Faça backup e **nunca** commite esse arquivo.
+
+### Configurar a emissão pelo GitHub
+
+1. No GitHub: **Settings → Secrets and variables → Actions → New repository
+   secret**.
+2. Nome: `LICENSE_PRIVATE_KEY`.
+3. Valor: o conteúdo XML de `license-private.xml`.
+4. Em **Actions → Issue license → Run workflow**, informe nome, dias (30),
+   ID opcional e dev (`false` para clientes).
+5. Baixe o artifact `taldomacro-license` e envie o `license.key` ao cliente.
+
+Sem o secret, o workflow de emissão falha; o script local continua funcionando.
+
+### Emitir localmente (mais privado)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\sign-license.ps1 `
+  -Name "Cliente" -Days 30 -OutFile "cliente.key"
+```
+
+### Revogar
+
+- **Actions → Revoke license → Run workflow** com o ID da licença; ou
+- edite `licenses/revoked.json` e faça commit.
+
+O app busca a lista em `raw.githubusercontent.com` e usa cache quando offline.
+A revogação vale na próxima verificação (normalmente ao abrir o app).
+
+### Anti-engenharia-reversa
+
+O app bloqueia localmente ao detectar depurador/ferramentas de análise e grava
+`%APPDATA%\TaldoMacro\tamper.flag`, mostrando o ID da licença. Revogue esse ID no
+workflow. É uma dissuasão: proteção client-side pode ser contornada. A licença
+**dev** do proprietário ignora o anti-RE e não deve ser distribuída. Para
+desbloquear um falso positivo, apague o `tamper.flag`.
+
+> Em repositório público, o artifact da licença pode ser acessível a quem tem
+> leitura. Para privacidade total, emita localmente ou use um repositório
+> privado para o workflow.
 
 ---
 
 ## Como a verificação funciona
 
 - O app chama:
-  `https://api.github.com/repos/SEU_USUARIO/TinyTaskPro/releases/latest`
+  `https://api.github.com/repos/SEU_USUARIO/TaldoMacro/releases/latest`
 - Lê `tag_name`, `body`, `html_url` e os assets.
 - Compara a versão da tag com a versão do próprio EXE (`AssemblyVersion`).
 - Se for mais nova, mostra o diálogo (manual) ou um aviso discreto (automático).
 - A verificação automática roda no máximo **1 vez a cada 24 h**; o menu
   **Verificar agora** ignora esse intervalo.
-- Prefere o asset `TinyTaskPro.exe`; se não existir, usa um `.zip`; senão abre a
+- Prefere o asset `TaldoMacro.exe`; se não existir, usa um `.zip`; senão abre a
   página da release.
 - Requer internet e repositório público. Limite da API sem token: 60 consultas
   por hora por IP (mais que suficiente).
@@ -166,7 +218,7 @@ Para cada app WinForms:
    nome do produto nas mensagens).
 2. Copie `.github/workflows/release.yml` e ajuste:
    - o caminho do projeto/build;
-   - o nome do EXE (`TinyTaskPro.exe` → `SeuApp.exe`);
+   - o nome do EXE (`TaldoMacro.exe` → `SeuApp.exe`);
    - o nome do ZIP.
 3. Copie `release.ps1` e ajuste o caminho do `AssemblyInfo.cs` e o nome da tag,
    se quiser.

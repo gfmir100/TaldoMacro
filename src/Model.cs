@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     internal static class StepType
     {
@@ -223,8 +223,8 @@ namespace TinyTaskPro
             try
             {
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine("; TinyTask Pro - configuracao");
-                sb.AppendLine("[TinyTaskPro]");
+                sb.AppendLine("; Taldo Macro - configuracao");
+                sb.AppendLine("[TaldoMacro]");
                 foreach (KeyValuePair<string, string> kv in _values)
                 {
                     sb.Append(kv.Key);

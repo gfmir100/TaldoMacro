@@ -1,0 +1,48 @@
+name: Revoke license
+
+on:
+  workflow_dispatch:
+    inputs:
+      license_id:
+        description: "ID da licenca a revogar"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  revoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update revoked list
+        env:
+          LICENSE_ID: ${{ inputs.license_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          path = 'licenses/revoked.json'
+          with open(path, encoding='utf-8') as f:
+              data = json.load(f)
+          ids = data.setdefault('revoked', [])
+          lid = os.environ.get('LICENSE_ID', '').strip()
+          if not lid:
+              raise SystemExit('license_id vazio')
+          if lid not in ids:
+              ids.append(lid)
+          data['updated'] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
+          with open(path, 'w', encoding='utf-8') as f:
+              json.dump(data, f, indent=2)
+              f.write('\n')
+          print('Revoked:', lid)
+          PY
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add licenses/revoked.json
+          git commit -m "Revoke license ${{ inputs.license_id }}" || exit 0
+          git push

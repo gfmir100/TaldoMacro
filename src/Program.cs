@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     internal static class Program
     {
@@ -47,6 +47,66 @@ namespace TinyTaskPro
                 return;
             }
 
+            if (args.Length >= 2 && string.Equals(args[0], "--licensecheck", StringComparison.OrdinalIgnoreCase))
+            {                string token;
+                try
+                {
+                    token = File.Exists(args[1])
+                        ? File.ReadAllText(args[1], Encoding.UTF8).Trim()
+                        : args[1];
+                }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        File.WriteAllText(Path.Combine(Application.StartupPath, "licensecheck.txt"),
+                            "valid=False\r\nerror=" + ex.Message);
+                    }
+                    catch { }
+                    return;
+                }
+
+                LicenseInfo info;
+                string error;
+                bool ok = LicenseManager.ValidateToken(token, out info, out error);
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("valid=" + ok);
+                if (ok)
+                {
+                    sb.AppendLine("id=" + info.Id);
+                    sb.AppendLine("name=" + info.Name);
+                    sb.AppendLine("issued=" + info.IssuedUtc.ToString("o"));
+                    sb.AppendLine("expires=" + info.ExpiresUtc.ToString("o"));
+                    sb.AppendLine("daysLeft=" + info.DaysLeft);
+                    sb.AppendLine("expired=" + (info.ExpiresUtc <= DateTime.UtcNow));
+                    sb.AppendLine("revoked=" + LicenseManager.IsRevoked(info.Id));
+                    sb.AppendLine("dev=" + info.Dev);
+                }
+                else
+                {
+                    sb.AppendLine("error=" + error);
+                }
+                try
+                {
+                    File.WriteAllText(Path.Combine(Application.StartupPath, "licensecheck.txt"), sb.ToString());
+                }
+                catch { }
+                return;
+            }
+
+            if (args.Length >= 1 && string.Equals(args[0], "--tampercheck", StringComparison.OrdinalIgnoreCase))
+            {
+                string reason;
+                bool tampered = Protection.IsTampered(out reason);
+                try
+                {
+                    File.WriteAllText(Path.Combine(Application.StartupPath, "tampercheck.txt"),
+                        "tampered=" + tampered + "\r\nreason=" + reason);
+                }
+                catch { }
+                return;
+            }
+
             bool compiled = false;
             try { compiled = Payload.TryReadFile(Application.ExecutablePath) != null; }
             catch { compiled = false; }
@@ -54,17 +114,17 @@ namespace TinyTaskPro
             if (compiled)
             {
                 // A compiled macro is an independent player; allow it to run
-                // alongside the main TinyTask Pro window.
+                // alongside the main Taldo Macro window.
                 RunApp();
                 return;
             }
 
             bool created;
-            using (Mutex single = new Mutex(true, "TinyTaskPro_SingleInstance", out created))
+            using (Mutex single = new Mutex(true, "TaldoMacro_SingleInstance", out created))
             {
                 if (!created)
                 {
-                    MessageBox.Show("TinyTask Pro já está em execução.", "TinyTask Pro",
+                    MessageBox.Show("Taldo Macro já está em execução.", "Taldo Macro",
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -80,10 +140,75 @@ namespace TinyTaskPro
             Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e)
             {
-                MessageBox.Show(e.Exception.Message, "TinyTask Pro",
+                MessageBox.Show(e.Exception.Message, "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
+
+            if (!EnsureLicense()) return;
+
             Application.Run(new MainForm());
+        }
+
+        private static bool EnsureLicense()
+        {
+            LicenseStatus status = LicenseManager.Load();
+
+            if (status.State == LicenseState.Tampered || status.State == LicenseState.Revoked)
+            {
+                MessageBox.Show(status.Message, "Taldo Macro — Licença",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
+            if (status.State == LicenseState.Valid)
+                return ValidateActiveLicense(status);
+
+            using (LicenseForm form = new LicenseForm(status))
+            {
+                if (form.ShowDialog() != DialogResult.OK) return false;
+            }
+
+            LicenseStatus after = LicenseManager.Load();
+            if (after.State != LicenseState.Valid)
+            {
+                MessageBox.Show(after.Message, "Taldo Macro — Licença",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
+            return ValidateActiveLicense(after);
+        }
+
+        private static bool ValidateActiveLicense(LicenseStatus status)
+        {
+            if (status == null || status.Info == null) return false;
+
+            if (!status.Info.Dev)
+            {
+                string reason;
+                if (Protection.IsTampered(out reason))
+                {
+                    LicenseManager.MarkTampered(reason);
+                    MessageBox.Show(
+                        "Licença revogada por violação de integridade.\r\n\r\n" +
+                        reason + "\r\n\r\nLicença: " + status.Info.Id,
+                        "Taldo Macro — Licença",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return false;
+                }
+            }
+
+            // Best-effort online revocation; offline still uses the cached list.
+            string error;
+            LicenseManager.RefreshRevocation(3000, out error);
+            if (LicenseManager.IsRevoked(status.Info.Id))
+            {
+                MessageBox.Show("Licença revogada pelo fornecedor.", "Taldo Macro — Licença",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
+            return true;
         }
     }
 

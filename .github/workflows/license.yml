@@ -1,0 +1,72 @@
+name: Issue license
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Nome do cliente"
+        required: true
+        type: string
+      days:
+        description: "Dias de validade"
+        required: true
+        default: "30"
+        type: string
+      id:
+        description: "ID da licenca (opcional)"
+        required: false
+        default: ""
+        type: string
+      dev:
+        description: "Licenca de desenvolvedor (ignora anti-RE)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate license
+        shell: pwsh
+        env:
+          LICENSE_PRIVATE_KEY: ${{ secrets.LICENSE_PRIVATE_KEY }}
+          LICENSE_NAME: ${{ inputs.name }}
+          LICENSE_DAYS: ${{ inputs.days }}
+          LICENSE_ID: ${{ inputs.id }}
+          LICENSE_DEV: ${{ inputs.dev }}
+        run: |
+          if (-not $env:LICENSE_PRIVATE_KEY) {
+            throw "Configure o secret LICENSE_PRIVATE_KEY com o XML da chave privada."
+          }
+          $name = $env:LICENSE_NAME
+          $days = [int]$env:LICENSE_DAYS
+          $id = $env:LICENSE_ID
+          $dev = $env:LICENSE_DEV -eq "true"
+          if ([string]::IsNullOrWhiteSpace($name)) { throw "Informe o nome do cliente." }
+
+          $scriptArgs = @(
+            "-Name", $name,
+            "-Days", $days,
+            "-Id", $id,
+            "-OutFile", "$PWD\license.key"
+          )
+          if ($dev) { $scriptArgs += "-Dev" }
+
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$PWD\tools\sign-license.ps1" @scriptArgs
+          if (-not (Test-Path "$PWD\license.key")) { throw "A licenca nao foi gerada." }
+
+      - name: Upload license
+        uses: actions/upload-artifact@v4
+        with:
+          name: taldomacro-license
+          path: license.key
+          if-no-files-found: error

@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     internal sealed class UpdateInfo
     {
@@ -51,7 +51,7 @@ namespace TinyTaskPro
 
                 string url = "https://api.github.com/repos/" + repo + "/releases/latest";
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "TinyTaskPro/" + CurrentVersionText;
+                req.UserAgent = "TaldoMacro/" + CurrentVersionText;
                 req.Accept = "application/vnd.github+json";
                 req.Timeout = timeoutMs;
                 req.ReadWriteTimeout = timeoutMs;
@@ -90,7 +90,7 @@ namespace TinyTaskPro
                             GhAsset a = rel.assets[i];
                             if (a == null || string.IsNullOrEmpty(a.browser_download_url)) continue;
                             string name = (a.name ?? "").ToLowerInvariant();
-                            if (name.EndsWith(".exe") && name.Contains("tinytaskpro")) { best = a; break; }
+                            if (name.EndsWith(".exe") && name.Contains("taldomacro")) { best = a; break; }
                             if (best == null && name.EndsWith(".exe")) best = a;
                         }
                         if (best == null && rel.assets != null)

@@ -41,18 +41,18 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          Compress-Archive -Path TinyTaskPro.exe, README.md -DestinationPath "TinyTaskPro-$tag.zip" -Force
+          Compress-Archive -Path TaldoMacro.exe, README.md -DestinationPath "TaldoMacro-$tag.zip" -Force
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          name: "TinyTaskPro ${{ github.ref_name }}"
+          name: "TaldoMacro ${{ github.ref_name }}"
           body: |
-            ## TinyTaskPro ${{ github.ref_name }}
+            ## TaldoMacro ${{ github.ref_name }}
 
-            Baixe o `TinyTaskPro.exe` e substitua o executavel antigo.
+            Baixe o `TaldoMacro.exe` e substitua o executavel antigo.
             O app verifica atualizacoes em **Atualizacoes -> Verificar agora**.
           files: |
-            TinyTaskPro.exe
-            TinyTaskPro-${{ github.ref_name }}.zip
+            TaldoMacro.exe
+            TaldoMacro-${{ github.ref_name }}.zip
           fail_on_unmatched_files: true

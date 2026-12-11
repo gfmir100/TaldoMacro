@@ -1,49 +1,110 @@
+param(
+    [string]$SourceImage = ""
+)
+
+$ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
-$sizes = @(16, 32, 48, 64, 256)
+$masterSize = 1024
+$sizes = @(16, 24, 32, 48, 64, 128, 256)
 $images = New-Object System.Collections.ArrayList
 
-foreach ($s in $sizes) {
-    $bmp = New-Object System.Drawing.Bitmap $s, $s
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.Clear([System.Drawing.Color]::Transparent)
+function New-RoundedPath([System.Drawing.RectangleF]$r, [single]$radius) {
+    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $d = $radius * 2
+    $p.AddArc($r.X, $r.Y, $d, $d, 180, 90)
+    $p.AddArc($r.Right - $d, $r.Y, $d, $d, 270, 90)
+    $p.AddArc($r.Right - $d, $r.Bottom - $d, $d, $d, 0, 90)
+    $p.AddArc($r.X, $r.Bottom - $d, $d, $d, 90, 90)
+    $p.CloseFigure()
+    return $p
+}
 
-    $d = [Math]::Max(4, [int]($s * 0.30))
-    $r = $d / 2.0
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $path.AddArc(0, 0, $d, $d, 180, 90)
-    $path.AddArc($s - $d, 0, $d, $d, 270, 90)
-    $path.AddArc($s - $d, $s - $d, $d, $d, 0, 90)
-    $path.AddArc(0, $s - $d, $d, $d, 90, 90)
-    $path.CloseFigure()
+$master = New-Object System.Drawing.Bitmap $masterSize, $masterSize, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($master)
+$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$g.Clear([System.Drawing.Color]::Transparent)
 
-    $bg = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 26, 26, 34))
+if ($SourceImage -and (Test-Path $SourceImage)) {
+    $src = [System.Drawing.Image]::FromFile((Resolve-Path $SourceImage))
+    try {
+        $side = [Math]::Min($src.Width, $src.Height)
+        $sx = [int](($src.Width - $side) / 2)
+        $sy = [int](($src.Height - $side) / 2)
+        $dest = New-Object System.Drawing.Rectangle 0, 0, $masterSize, $masterSize
+        $g.DrawImage($src, $dest, $sx, $sy, $side, $side, [System.Drawing.GraphicsUnit]::Pixel)
+    }
+    finally { $src.Dispose() }
+} else {
+    $rect = New-Object System.Drawing.RectangleF 0, 0, $masterSize, $masterSize
+    $path = New-RoundedPath $rect 220
+    $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        (New-Object System.Drawing.Point 0, 0),
+        (New-Object System.Drawing.Point $masterSize, $masterSize),
+        [System.Drawing.Color]::FromArgb(255, 34, 34, 48),
+        [System.Drawing.Color]::FromArgb(255, 8, 8, 14))
     $g.FillPath($bg, $path)
 
-    $borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150, 255, 255, 255)), ([Math]::Max(1, $s / 32))
-    $g.DrawPath($borderPen, $path)
+    $border = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(80, 255, 255, 255)), 7
+    $g.DrawPath($border, $path)
 
-    # red record dot
-    $dot = $s * 0.34
-    $red = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 255, 86, 86))
-    $g.FillEllipse($red, [int]($s * 0.16), [int](($s - $dot) / 2 + $s * 0.03), [int]$dot, [int]$dot)
+    # soft glow behind the mark
+    $glow = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(35, 90, 220, 255))
+    $g.FillEllipse($glow, 190, 190, 644, 644)
 
-    # green play triangle
-    $green = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 120, 228, 145))
+    # T bar + stem
+    $white = [System.Drawing.Color]::FromArgb(248, 248, 252)
+    $bar = New-Object System.Drawing.Pen $white, 92
+    $bar.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $bar.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawLine($bar, 250, 360, 774, 360)
+
+    $stem = New-Object System.Drawing.Pen $white, 92
+    $stem.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $stem.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawLine($stem, 512, 360, 512, 760)
+
+    # red record dot (left)
+    $red = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 245, 66, 76))
+    $g.FillEllipse($red, 205, 275, 170, 170)
+    $redHi = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(120, 255, 255, 255))
+    $g.FillEllipse($redHi, 238, 300, 52, 38)
+
+    # green play triangle (right)
+    $green = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 86, 230, 150))
     $pts = @(
-        (New-Object System.Drawing.PointF ([single]($s * 0.56), [single]($s * 0.26))),
-        (New-Object System.Drawing.PointF ([single]($s * 0.86), [single]($s * 0.50))),
-        (New-Object System.Drawing.PointF ([single]($s * 0.56), [single]($s * 0.74)))
+        (New-Object System.Drawing.PointF 690, 280),
+        (New-Object System.Drawing.PointF 810, 360),
+        (New-Object System.Drawing.PointF 690, 440)
     )
     $g.FillPolygon($green, $pts)
 
-    $g.Dispose()
+    # subtle bottom shine
+    $shine = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(18, 255, 255, 255))
+    $g.FillEllipse($shine, 140, 640, 744, 260)
+
+    $bg.Dispose(); $border.Dispose(); $glow.Dispose(); $bar.Dispose(); $stem.Dispose()
+    $red.Dispose(); $redHi.Dispose(); $green.Dispose(); $shine.Dispose(); $path.Dispose()
+}
+
+$g.Dispose()
+
+foreach ($s in $sizes) {
+    $small = New-Object System.Drawing.Bitmap $s, $s, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $sg = [System.Drawing.Graphics]::FromImage($small)
+    $sg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $sg.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $sg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $sg.DrawImage($master, 0, 0, $s, $s)
+    $sg.Dispose()
     $ms = New-Object IO.MemoryStream
-    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
+    $small.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+    $small.Dispose()
     [void]$images.Add($ms.ToArray())
 }
+$master.Dispose()
 
 $out = New-Object IO.MemoryStream
 $w = New-Object IO.BinaryWriter($out)

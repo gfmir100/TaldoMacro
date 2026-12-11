@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     /// <summary>Dialog shown when a newer GitHub release is available.</summary>
     internal sealed class UpdateDialog : Form
@@ -44,7 +44,7 @@ namespace TinyTaskPro
             Controls.Add(notes);
 
             Label hint = new Label();
-            hint.Text = "O download abre no navegador. Feche o app e substitua o TinyTaskPro.exe pela nova versão.";
+            hint.Text = "O download abre no navegador. Feche o app e substitua o TaldoMacro.exe pela nova versão.";
             hint.ForeColor = Color.DimGray;
             hint.SetBounds(16, 334, 528, 34);
             Controls.Add(hint);
@@ -83,7 +83,7 @@ namespace TinyTaskPro
             catch (Exception ex)
             {
                 MessageBox.Show(this, "Não foi possível abrir o navegador:\r\n" + ex.Message,
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

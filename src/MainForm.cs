@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     internal sealed class MainForm : Form
     {
@@ -90,6 +90,7 @@ namespace TinyTaskPro
         // ---- ui ----------------------------------------------------------
         private readonly System.Windows.Forms.Timer _uiTimer = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer _autoTimer = new System.Windows.Forms.Timer();
+        private readonly System.Windows.Forms.Timer _licenseTimer = new System.Windows.Forms.Timer();
         private readonly ContextMenuStrip _ctx = new ContextMenuStrip();
         private Rectangle _rRec, _rPlay, _rStop, _rMenu;
         private int _hover = -1;
@@ -119,14 +120,14 @@ namespace TinyTaskPro
             _ownPid = (uint)Process.GetCurrentProcess().Id;
             _allowInjected = Environment.GetEnvironmentVariable("MT_ALLOW_INJECTED") == "1";
             _debug = Environment.GetEnvironmentVariable("MT_DEBUG_LOG") == "1";
-            _debugPath = Path.Combine(Application.StartupPath, "TinyTaskPro_debug.log");
-            _ini = new IniFile(Path.Combine(Application.StartupPath, "TinyTaskPro.ini"));
+            _debugPath = Path.Combine(Application.StartupPath, "TaldoMacro_debug.log");
+            _ini = new IniFile(Path.Combine(Application.StartupPath, "TaldoMacro.ini"));
             LoadSettings();
             DebugLog("start pid=" + _ownPid + " speed=" + _speed + " image=" + _imageMode + " size=" + _imageSize);
 
             _font = new Font("Segoe UI", 8.25F, FontStyle.Regular, GraphicsUnit.Point);
 
-            Text = "TinyTask Pro";
+            Text = "Taldo Macro";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -161,6 +162,10 @@ namespace TinyTaskPro
                 }
             };
             _uiTimer.Start();
+
+            _licenseTimer.Interval = 60000;
+            _licenseTimer.Tick += delegate { CheckLicenseRuntime(); };
+            _licenseTimer.Start();
         }
 
         protected override CreateParams CreateParams
@@ -202,7 +207,7 @@ namespace TinyTaskPro
             _continuous = _ini.GetInt("continuous", 0) != 0;
             _toolbarImage = _ini.Get("toolbar_image", "");
 
-            _updateRepo = _ini.Get("update_repo", "gfmir100/TinyTaskPro");
+            _updateRepo = _ini.Get("update_repo", "gfmir100/TaldoMacro");
             _updateCheck = _ini.GetInt("update_check", 1) != 0;
             long.TryParse(_ini.Get("update_last", "0"), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out _updateLast);
@@ -440,6 +445,8 @@ namespace TinyTaskPro
             _miUpdateRepo = AddSub(upd, "Configurar repositório...", delegate { ConfigureUpdateRepo(); });
             AddSub(upd, "Abrir página de releases", delegate { OpenReleasesPage(); });
 
+            AddTop("Licença...", delegate { ShowLicenseInfo(); });
+
             _ctx.Items.Add(new ToolStripSeparator());
             AddTop("Sobre / Ajuda", delegate { ShowAbout(); });
             AddTop("Sair", delegate { Close(); });
@@ -650,7 +657,7 @@ namespace TinyTaskPro
                 }
                 catch
                 {
-                    MessageBox.Show(this, "Não foi possível abrir esta imagem.", "TinyTask Pro",
+                    MessageBox.Show(this, "Não foi possível abrir esta imagem.", "Taldo Macro",
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -670,7 +677,7 @@ namespace TinyTaskPro
         private void ShowAbout()
         {
             string msg =
-                "TinyTask Pro " + UpdateChecker.CurrentVersionText + "\r\n\r\n" +
+                "Taldo Macro " + UpdateChecker.CurrentVersionText + "\r\n\r\n" +
                 "Gravar / parar:  " + HotkeyName(_recVk, _recMods) + "\r\n" +
                 "Reproduzir / pausar / continuar:  " + HotkeyName(_playVk, _playMods) + "\r\n" +
                 "Capturar imagem no cursor:  " + HotkeyName(_capVk, _capMods) + "\r\n" +
@@ -683,9 +690,88 @@ namespace TinyTaskPro
                 "Recriado a partir do TinyTask 1.77, com melhorias:\r\n" +
                 "velocidades 1,5x / 2,5x, captura de imagem e pausa.\r\n\r\n" +
                 "Atualizações: menu Atualizações → Verificar agora.";
+
+            LicenseInfo li = LicenseManager.Current;
+            if (li != null)
+            {
+                msg += "\r\n\r\nLicença: " + li.Name + " (" + ShortId(li.Id) + ")\r\n" +
+                       "Expira em " + li.ExpiresUtc.ToLocalTime().ToString("dd/MM/yyyy") +
+                       " (" + li.DaysLeft + " dias)";
+            }
+
             _dialogOpen = true;
-            MessageBox.Show(this, msg, "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, msg, "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Information);
             _dialogOpen = false;
+        }
+
+        private static string ShortId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "-";
+            return id.Length <= 10 ? id : id.Substring(0, 8) + "…";
+        }
+
+        private void ShowLicenseInfo()
+        {
+            LicenseStatus status = LicenseManager.Load();
+            _licenseTimer.Stop();
+            _dialogOpen = true;
+            using (LicenseForm form = new LicenseForm(status))
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                    ShowToast("Licença ativada");
+            }
+            _dialogOpen = false;
+            _licenseTimer.Start();
+            RefreshStatus();
+            Invalidate();
+        }
+
+        private void CheckLicenseRuntime()
+        {
+            LicenseInfo li = LicenseManager.Current;
+            if (li == null) return;
+
+            if (li.ExpiresUtc <= DateTime.UtcNow)
+            {
+                _licenseTimer.Stop();
+                StopAll();
+                LicenseStatus status = LicenseManager.Load();
+                _dialogOpen = true;
+                using (LicenseForm form = new LicenseForm(status))
+                {
+                    if (form.ShowDialog(this) == DialogResult.OK)
+                    {
+                        _licenseTimer.Start();
+                        ShowToast("Licença renovada");
+                    }
+                    else
+                    {
+                        _dialogOpen = false;
+                        Close();
+                        return;
+                    }
+                }
+                _dialogOpen = false;
+                return;
+            }
+
+            if (li.Dev) return;
+
+            string reason;
+            if (Protection.IsTampered(out reason))
+            {
+                _licenseTimer.Stop();
+                StopAll();
+                LicenseManager.MarkTampered(reason);
+                _dialogOpen = true;
+                MessageBox.Show(this,
+                    "Licença revogada por violação de integridade.\r\n\r\n" +
+                    reason + "\r\n\r\nLicença: " + li.Id,
+                    "Taldo Macro — Licença",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                _dialogOpen = false;
+                Close();
+            }
         }
 
         // =================================================================
@@ -770,7 +856,7 @@ namespace TinyTaskPro
                     _dialogOpen = true;
                     MessageBox.Show(this,
                         "Você está na versão mais recente (" + UpdateChecker.CurrentVersionText + ").",
-                        "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     _dialogOpen = false;
                 }
             }
@@ -778,7 +864,7 @@ namespace TinyTaskPro
             {
                 _dialogOpen = true;
                 MessageBox.Show(this, "Não foi possível verificar atualizações.\r\n\r\n" + error,
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _dialogOpen = false;
             }
         }
@@ -788,7 +874,7 @@ namespace TinyTaskPro
             string value;
             _dialogOpen = true;
             bool ok = TextPromptDialog.Ask(this, "Repositório de atualizações",
-                "Usuário/repositório no GitHub (ex.: seuusuario/TinyTaskPro).\r\n" +
+                "Usuário/repositório no GitHub (ex.: seuusuario/TaldoMacro).\r\n" +
                 "Use um repositório público para a verificação funcionar:",
                 _updateRepo, out value);
             _dialogOpen = false;
@@ -812,7 +898,7 @@ namespace TinyTaskPro
             if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
             {
                 _dialogOpen = true;
-                MessageBox.Show(this, "Use o formato usuario/repositorio.", "TinyTask Pro",
+                MessageBox.Show(this, "Use o formato usuario/repositorio.", "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _dialogOpen = false;
                 return;
@@ -839,7 +925,7 @@ namespace TinyTaskPro
             {
                 _dialogOpen = true;
                 MessageBox.Show(this, "Não foi possível abrir o navegador:\r\n" + ex.Message,
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _dialogOpen = false;
             }
         }
@@ -1401,7 +1487,7 @@ namespace TinyTaskPro
             {
                 _dialogOpen = true;
                 MessageBox.Show(this, "Nada gravado.\r\nUse " + HotkeyName(_recVk, _recMods) + " para gravar.",
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _dialogOpen = false;
                 return;
             }
@@ -1732,7 +1818,7 @@ namespace TinyTaskPro
             if (_playing) StopAll();
             if (_rec.Steps.Count == 0) return;
             _dialogOpen = true;
-            DialogResult r = MessageBox.Show(this, "Descartar a gravação atual?", "TinyTask Pro",
+            DialogResult r = MessageBox.Show(this, "Descartar a gravação atual?", "Taldo Macro",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             _dialogOpen = false;
             if (r != DialogResult.Yes) return;
@@ -1747,7 +1833,7 @@ namespace TinyTaskPro
             if (_rec.Steps.Count == 0)
             {
                 _dialogOpen = true;
-                MessageBox.Show(this, "Nada gravado para salvar.", "TinyTask Pro",
+                MessageBox.Show(this, "Nada gravado para salvar.", "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _dialogOpen = false;
                 return;
@@ -1758,7 +1844,7 @@ namespace TinyTaskPro
                 _dialogOpen = true;
                 using (SaveFileDialog d = new SaveFileDialog())
                 {
-                    d.Filter = "Gravação TinyTask Pro (*.mtrec)|*.mtrec|Todos os arquivos (*.*)|*.*";
+                    d.Filter = "Gravação Taldo Macro (*.mtrec)|*.mtrec|Todos os arquivos (*.*)|*.*";
                     d.DefaultExt = "mtrec";
                     d.FileName = "gravacao.mtrec";
                     if (d.ShowDialog(this) != DialogResult.OK) { _dialogOpen = false; return; }
@@ -1775,7 +1861,7 @@ namespace TinyTaskPro
             catch (Exception ex)
             {
                 _dialogOpen = true;
-                MessageBox.Show(this, "Falha ao salvar:\r\n" + ex.Message, "TinyTask Pro",
+                MessageBox.Show(this, "Falha ao salvar:\r\n" + ex.Message, "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _dialogOpen = false;
             }
@@ -1787,7 +1873,7 @@ namespace TinyTaskPro
             string path;
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Filter = "Gravação TinyTask Pro (*.mtrec)|*.mtrec|Executável compilado (*.exe)|*.exe|Todos os arquivos (*.*)|*.*";
+                d.Filter = "Gravação Taldo Macro (*.mtrec)|*.mtrec|Executável compilado (*.exe)|*.exe|Todos os arquivos (*.*)|*.*";
                 if (d.ShowDialog(this) != DialogResult.OK) { _dialogOpen = false; return; }
                 path = d.FileName;
             }
@@ -1798,7 +1884,7 @@ namespace TinyTaskPro
                 if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
                     Payload p = Payload.TryReadFile(path);
-                    if (p == null) throw new InvalidDataException("Este executável não contém uma gravação TinyTask Pro.");
+                    if (p == null) throw new InvalidDataException("Este executável não contém uma gravação Taldo Macro.");
                     _rec = p.Rec;
                     _speed = p.Speed;
                     _continuous = p.Loops < 0;
@@ -1820,7 +1906,7 @@ namespace TinyTaskPro
             {
                 _dialogOpen = true;
                 MessageBox.Show(this, "Este arquivo não parece ser uma gravação válida.\r\n\r\n" + ex.Message,
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _dialogOpen = false;
             }
         }
@@ -1830,7 +1916,7 @@ namespace TinyTaskPro
             if (_rec.Steps.Count == 0)
             {
                 _dialogOpen = true;
-                MessageBox.Show(this, "Nada gravado para compilar.", "TinyTask Pro",
+                MessageBox.Show(this, "Nada gravado para compilar.", "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _dialogOpen = false;
                 return;
@@ -1864,13 +1950,13 @@ namespace TinyTaskPro
                     "Eventos: " + _rec.Steps.Count + "\r\n" +
                     "Velocidade: " + FormatSpeed(_speed) + "\r\n" +
                     "Repetições: " + (_continuous ? "contínuo" : _loops.ToString(CultureInfo.InvariantCulture)),
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _dialogOpen = false;
             }
             catch (Exception ex)
             {
                 _dialogOpen = true;
-                MessageBox.Show(this, "Falha ao compilar:\r\n" + ex.Message, "TinyTask Pro",
+                MessageBox.Show(this, "Falha ao compilar:\r\n" + ex.Message, "Taldo Macro",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _dialogOpen = false;
             }
@@ -1901,7 +1987,7 @@ namespace TinyTaskPro
                 MessageBox.Show(this,
                     "Não foi possível instalar os atalhos globais.\r\n" +
                     "A gravação/reprodução por atalho pode não funcionar.",
-                    "TinyTask Pro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _dialogOpen = false;
             }
         }
@@ -2103,7 +2189,7 @@ namespace TinyTaskPro
                 BeginInvoke(new Action(delegate
                 {
                     _dialogOpen = true;
-                    MessageBox.Show(this, "Erro na reprodução:\r\n" + ex.Message, "TinyTask Pro",
+                    MessageBox.Show(this, "Erro na reprodução:\r\n" + ex.Message, "Taldo Macro",
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                     _dialogOpen = false;
                 }));
@@ -2148,6 +2234,7 @@ namespace TinyTaskPro
             _resume.Set();
             _uiTimer.Stop();
             _autoTimer.Stop();
+            _licenseTimer.Stop();
             if (_playThread != null && _playThread.IsAlive)
             {
                 try { _playThread.Join(800); } catch { }

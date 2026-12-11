@@ -1,12 +1,18 @@
 # Build output
-TinyTaskPro.exe
+TaldoMacro.exe
 *.zip
 
 # Runtime files
-TinyTaskPro.ini
-TinyTaskPro_debug.log
+TaldoMacro.ini
+TaldoMacro_debug.log
 selftest.txt
 updatecheck.txt
+licensecheck.txt
+license.key
+*.key
+taldo-start.png
+taldo-icon*.png
+tampercheck.txt
 
 # Test artifacts
 testtarget/

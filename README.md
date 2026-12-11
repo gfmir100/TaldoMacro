@@ -1,11 +1,11 @@
-# TinyTask Pro
+# Taldo Macro
 
 Recriação do **TinyTask 1.77** com as funções do original e as melhorias pedidas:
 velocidades **1,5x / 2,5x** (e outras), **pausa/continua** e uma nova forma de
 **detecção de imagem**: durante a gravação, pressione **F9** sobre o alvo para
 capturar um pequeno trecho da tela e gravar um clique baseado nessa imagem.
 
-O aplicativo é um único `TinyTaskPro.exe` (portátil, sem instalador), feito para
+O aplicativo é um único `TaldoMacro.exe` (portátil, sem instalador), feito para
 Windows com .NET Framework 4.8 (já incluído no Windows 10/11).
 
 ---
@@ -28,7 +28,7 @@ avisa e não aplica a troca.
 
 ## Como usar
 
-1. Execute `TinyTaskPro.exe`. Uma barra compacta aparece (arraste pela área vazia
+1. Execute `TaldoMacro.exe`. Uma barra compacta aparece (arraste pela área vazia
    para mover; a posição fica salva).
 2. **F12** inicia a gravação. O status mostra `REC` e o tempo.
 3. Faça as ações normalmente: movimentos, cliques, roda do mouse e teclado são
@@ -98,15 +98,15 @@ o foco da janela alvo.
 
 ## Arquivos e formatos
 
-- `TinyTaskPro.ini` — configurações (posição da barra, atalhos, velocidade,
+- `TaldoMacro.ini` — configurações (posição da barra, atalhos, velocidade,
   repetições, opções de imagem, imagem da barra). Fica ao lado do EXE.
-- `*.mtrec` — gravação do TinyTask Pro (formato binário próprio).
+- `*.mtrec` — gravação do Taldo Macro (formato binário próprio).
 - **Exportar EXE autônomo** — copia o player e anexa a gravação; o novo EXE
   abre já reproduzindo. Não requer arquivos auxiliares.
 
 As gravações do TinyTask original (`*.rec`) **não** são compatíveis: o formato
 original é compactado de forma proprietária. Para migrar, grave novamente ou
-use o exportador do próprio TinyTask Pro.
+use o exportador do próprio Taldo Macro.
 
 ---
 
@@ -116,7 +116,7 @@ O app tem um verificador de atualizações integrado:
 
 - menu **Atualizações → Verificar agora**;
 - **Verificar ao iniciar** (no máximo uma vez a cada 24 h, com aviso discreto);
-- **Configurar repositório...** — já vem com `gfmir100/TinyTaskPro`; troque se
+- **Configurar repositório...** — já vem com `gfmir100/TaldoMacro`; troque se
   usar outro repositório;
 - **Abrir página de releases**.
 
@@ -129,9 +129,60 @@ A publicação também está automatizada:
 - `release.ps1 -Version 1.2.3` atualiza a versão, compila, cria a tag `v1.2.3`
   e envia para o GitHub;
 - o workflow `.github/workflows/release.yml` compila no GitHub Actions e cria a
-  Release com `TinyTaskPro.exe` + ZIP.
+  Release com `TaldoMacro.exe` + ZIP.
 
 Passo a passo completo em **[README-GITHUB.md](README-GITHUB.md)**.
+
+---
+
+## Licenças (30 dias)
+
+O Taldo Macro exige uma licença assinada (RSA-2048/SHA-256). A licença fica em
+`%APPDATA%\TaldoMacro\license.key` e pode ser colada no app na primeira execução
+ou em **Licença...** no menu.
+
+**Emitir localmente** (recomendado; não expõe a chave na internet):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\sign-license.ps1 `
+  -Name "Cliente" -Days 30 -OutFile "cliente.key"
+```
+
+Envie o `cliente.key`; o cliente cola o conteúdo no app.
+
+**Emitir pelo GitHub Actions**:
+
+1. **Actions → Issue license → Run workflow** (nome, dias, ID opcional, dev);
+2. baixe o artifact `taldomacro-license`;
+3. envie o `license.key` ao cliente.
+
+O workflow precisa do secret **`LICENSE_PRIVATE_KEY`** com o XML da chave
+privada (Settings → Secrets and variables → Actions). A chave privada está em
+`C:\Users\Administrator\Documents\TaldoMacro-keys\license-private.xml` — **não
+commite** e faça backup. A chave pública já está embutida no app.
+
+**Revogar**:
+
+- **Actions → Revoke license → Run workflow** com o ID da licença; ou
+- edite `licenses/revoked.json` e faça commit.
+
+O app consulta a lista online em `raw.githubusercontent.com` e guarda um cache;
+sem internet ele usa o último cache. A revogação é aplicada na próxima
+verificação (normalmente ao abrir o app).
+
+**Proteção anti-engenharia-reversa**:
+
+O app bloqueia localmente se detectar depurador ou ferramentas de análise
+(dnSpy, ILSpy, IDA, Ghidra, x64dbg, WinDbg, Cheat Engine, Scylla, HxD etc.),
+grava o bloqueio em `%APPDATA%\TaldoMacro\tamper.flag` e mostra o ID da licença.
+Use esse ID no workflow de revogação. É uma **dissuasão client-side**: nenhuma
+proteção local é inquebrável. O proprietário tem uma licença **dev** (não
+distribuir) que ignora o anti-RE para manutenção. Para liberar uma máquina
+bloqueada por falso positivo, apague o `tamper.flag`.
+
+> Em repositório público, artifacts de licença podem ser acessíveis a quem tem
+> leitura no repositório. Para privacidade total, emita localmente ou use um
+> repositório privado para o workflow.
 
 ---
 
@@ -153,7 +204,7 @@ mostrou:
 - imports `GetAsyncKeyState`/`GetCursorPos`/`SetTimer`/`keybd_event` e ausência
   de `SetWindowsHookEx`, indicando captura por temporizador (polling).
 
-O TinyTask Pro usa **hooks globais de baixo nível** (`WH_KEYBOARD_LL`/
+O Taldo Macro usa **hooks globais de baixo nível** (`WH_KEYBOARD_LL`/
 `WH_MOUSE_LL`) para gravar e **`SendInput`** para reproduzir — mais preciso que
 o polling do original — e mantém o mesmo conceito de barra compacta, atalhos,
 velocidade, repetições, arquivos e parada de emergência.
@@ -163,15 +214,19 @@ velocidade, repetições, arquivos e parada de emergência.
 ## Estrutura do projeto
 
 ```
-TinyTaskPro/
-  TinyTaskPro.exe        aplicativo final
-  TinyTaskPro.ini        configurações (criado ao abrir)
+TaldoMacro/
+  TaldoMacro.exe        aplicativo final
+  TaldoMacro.ini        configurações (criado ao abrir)
   build.ps1              compila com o csc do .NET Framework 4.8
   make_icon.ps1          gera src/app.ico
   release.ps1            publica uma versão (commit + tag + push)
   README.md              este manual
-  README-GITHUB.md       passo a passo de GitHub, Actions e atualizações
-  .github/workflows/     workflow que compila e cria a Release
+  README-GITHUB.md       passo a passo de GitHub, Actions, atualizações e licenças
+  .github/workflows/     release, issue license e revoke license
+  licenses/
+    revoked.json         lista pública de licenças revogadas
+  tools/
+    sign-license.ps1     emite licenças assinadas
   src/
     Native.cs            hooks globais e SendInput
     Model.cs             gravação, payload do EXE e INI
@@ -179,6 +234,9 @@ TinyTaskPro/
     Dialogs.cs           diálogos numéricos e de imagem
     UpdateChecker.cs     consulta a última Release no GitHub
     UpdateDialog.cs      diálogo de atualização e prompt de repositório
+    LicenseManager.cs    validação RSA, expiração e revogação
+    Protection.cs        detecção de depurador/ferramentas de análise
+    LicenseForm.cs       ativação de licença
     MainForm.cs          barra, gravação, reprodução e menus
     Program.cs           entrada e autoteste
     AssemblyInfo.cs      versão/descrição do EXE
@@ -195,7 +253,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Opcional (autoteste do buscador de imagem, sem interface):
 
 ```powershell
-.\TinyTaskPro.exe --selftest
+.\TaldoMacro.exe --selftest
 # grava o resultado em selftest.txt
 ```
 
@@ -208,10 +266,10 @@ log com as posições, scores da busca de imagem e decisões de fallback:
 
 ```powershell
 $env:MT_DEBUG_LOG="1"
-.\TinyTaskPro.exe
+.\TaldoMacro.exe
 ```
 
-O arquivo `TinyTaskPro_debug.log` (ao lado do EXE) registra cada F9, cada clique,
+O arquivo `TaldoMacro_debug.log` (ao lado do EXE) registra cada F9, cada clique,
 as buscas de imagem (posição e score) e o que foi feito quando a imagem não foi
 encontrada. Feche o app e apague o log quando terminar.
 
@@ -221,7 +279,7 @@ encontrada. Feche o app e apague o log quando terminar.
 
 - A imagem precisa estar **visível na tela** (janela não minimizada nem
   coberta). Se a janela mudar de escala/rotação, a busca pode falhar.
-- Para controlar aplicativos executados **como administrador**, o TinyTask Pro
+- Para controlar aplicativos executados **como administrador**, o Taldo Macro
   também precisa ser executado como administrador.
 - Jogos com anti-cheat podem bloquear entrada simulada; use por sua conta e
   risco e respeite os termos do jogo.

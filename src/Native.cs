@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     /// <summary>Win32 interop: global hooks, input injection and window helpers.</summary>
     internal static class Native

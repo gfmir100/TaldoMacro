@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 
-namespace TinyTaskPro
+namespace TaldoMacro
 {
     /// <summary>
     /// Fast "find this small picture on screen" matcher.

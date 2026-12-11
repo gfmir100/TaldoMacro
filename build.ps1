@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $src  = Join-Path $root "src"
 $csc  = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$out  = Join-Path $root "TinyTaskPro.exe"
+$out  = Join-Path $root "TaldoMacro.exe"
 
 if (-not (Test-Path $csc)) {
     $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
@@ -35,6 +35,9 @@ $args += @(
     (Join-Path $src "Dialogs.cs"),
     (Join-Path $src "UpdateChecker.cs"),
     (Join-Path $src "UpdateDialog.cs"),
+    (Join-Path $src "LicenseManager.cs"),
+    (Join-Path $src "Protection.cs"),
+    (Join-Path $src "LicenseForm.cs"),
     (Join-Path $src "MainForm.cs"),
     (Join-Path $src "Program.cs"),
     (Join-Path $src "AssemblyInfo.cs")
