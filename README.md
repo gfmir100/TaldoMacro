@@ -141,20 +141,39 @@ O Taldo Macro exige uma licença assinada (RSA-2048/SHA-256). A licença fica em
 `%APPDATA%\TaldoMacro\license.key` e pode ser colada no app na primeira execução
 ou em **Licença...** no menu.
 
+**Guia completo de gerenciamento:** **[GUIA-LICENCAS.md](GUIA-LICENCAS.md)**.
+
 **Emitir localmente** (recomendado; não expõe a chave na internet):
+
+```powershell
+.\manage-licenses.cmd new -Name "Cliente" -Days 30
+```
+
+O gerenciador cria o `.key`, registra no controle local
+(`Documents\TaldoMacro-licenses\issued.json`) e mostra ID/validade. Envie o
+arquivo ao cliente; ele cola o conteúdo no app.
+
+Para listar, validar e revogar:
+
+```powershell
+.\manage-licenses.cmd list
+.\manage-licenses.cmd validate -File "caminho\license.key"
+.\manage-licenses.cmd revoke -Id "<id>"   # depois commit/push ou workflow
+```
+
+Também é possível usar diretamente o assinador:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\sign-license.ps1 `
   -Name "Cliente" -Days 30 -OutFile "cliente.key"
 ```
 
-Envie o `cliente.key`; o cliente cola o conteúdo no app.
-
 **Emitir pelo GitHub Actions**:
 
 1. **Actions → Issue license → Run workflow** (nome, dias, ID opcional, dev);
 2. baixe o artifact `taldomacro-license`;
-3. envie o `license.key` ao cliente.
+3. envie o `license.key` ao cliente;
+4. opcional: `.\manage-licenses.cmd import -File license.key` para registrar.
 
 O workflow precisa do secret **`LICENSE_PRIVATE_KEY`** com o XML da chave
 privada (Settings → Secrets and variables → Actions). A chave privada está em
@@ -166,9 +185,9 @@ commite** e faça backup. A chave pública já está embutida no app.
 - **Actions → Revoke license → Run workflow** com o ID da licença; ou
 - edite `licenses/revoked.json` e faça commit.
 
-O app consulta a lista online em `raw.githubusercontent.com` e guarda um cache;
-sem internet ele usa o último cache. A revogação é aplicada na próxima
-verificação (normalmente ao abrir o app).
+O app consulta a lista pela **API de conteúdo do GitHub** (fresca) e guarda um
+cache; sem internet ele usa o último cache. A revogação é aplicada na próxima
+abertura. Para desfazer: `manage-licenses.ps1 unrevoke -Id <id>` e publique.
 
 **Proteção anti-engenharia-reversa**:
 
@@ -222,11 +241,13 @@ TaldoMacro/
   release.ps1            publica uma versão (commit + tag + push)
   README.md              este manual
   README-GITHUB.md       passo a passo de GitHub, Actions, atualizações e licenças
+  GUIA-LICENCAS.md       guia completo de emissão, revogação e gestão
   .github/workflows/     release, issue license e revoke license
   licenses/
     revoked.json         lista pública de licenças revogadas
   tools/
-    sign-license.ps1     emite licenças assinadas
+    sign-license.ps1     assina uma licença
+    manage-licenses.ps1  emite, lista, valida, revoga e desfaz revogação
   src/
     Native.cs            hooks globais e SendInput
     Model.cs             gravação, payload do EXE e INI
@@ -247,7 +268,7 @@ TaldoMacro/
 Para recompilar:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1
+.\build.cmd
 ```
 
 Opcional (autoteste do buscador de imagem, sem interface):

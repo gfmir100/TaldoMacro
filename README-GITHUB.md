@@ -86,7 +86,7 @@ GitHub. Depois disso os próximos `push` são automáticos.
 Feche o TaldoMacro antes de publicar (o EXE não pode estar em uso).
 
 ```powershell
-.\release.ps1 -Version 2.0.0
+.\release.cmd -Version 2.0.0
 ```
 
 O script:
@@ -128,11 +128,11 @@ Na primeira vez ele deve dizer que você está na versão mais recente.
 2. Publique:
 
 ```powershell
-.\release.ps1 -Version 1.0.1
+.\release.cmd -Version 2.0.2
 ```
 
-3. Espere o Actions terminar e a Release `v1.0.1` aparecer.
-4. No app instalado (versão 1.0.0), use **Atualizações → Verificar agora**.
+3. Espere o Actions terminar e a Release `v2.0.2` aparecer.
+4. No app instalado (versão 2.0.1), use **Atualizações → Verificar agora**.
 5. Deve aparecer o diálogo com a versão nova, as notas e os botões
    **Baixar atualização** / **Página da release**.
 
@@ -167,6 +167,23 @@ Sem o secret, o workflow de emissão falha; o script local continua funcionando.
 
 ### Emitir localmente (mais privado)
 
+Guia completo: **[GUIA-LICENCAS.md](GUIA-LICENCAS.md)**.
+
+```powershell
+.\manage-licenses.cmd new -Name "Cliente" -Days 30
+```
+
+O gerenciador cria o `.key`, registra no controle local
+(`Documents\TaldoMacro-licenses\issued.json`), e permite listar, validar e
+revogar:
+
+```powershell
+.\manage-licenses.cmd list
+.\manage-licenses.cmd revoke -Id "<id>"
+```
+
+Alternativa direta:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\sign-license.ps1 `
   -Name "Cliente" -Days 30 -OutFile "cliente.key"
@@ -177,8 +194,9 @@ powershell -ExecutionPolicy Bypass -File tools\sign-license.ps1 `
 - **Actions → Revoke license → Run workflow** com o ID da licença; ou
 - edite `licenses/revoked.json` e faça commit.
 
-O app busca a lista em `raw.githubusercontent.com` e usa cache quando offline.
-A revogação vale na próxima verificação (normalmente ao abrir o app).
+O app busca a lista pela **API de conteúdo do GitHub** (fresca) e usa cache
+quando offline. A revogação vale na próxima abertura. Para desfazer:
+`manage-licenses.cmd unrevoke -Id <id>` e publique.
 
 ### Anti-engenharia-reversa
 
