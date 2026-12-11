@@ -53,7 +53,8 @@ namespace TaldoMacro
             @"<RSAKeyValue><Modulus>/MkEer/ujKJ0YjRlmNODCLgGC3x7CY1RnLVxddw2hzhxiitVJmfxKtYXVH9W13GirpHiG3xUEsJsOec76EQC1HJb375xbfzSn825GVNHmHKj/O2Thbgz9Y+3f966F4pGEvYnb18QaQDNDs7xRsqBU23e7VMF3nZTOhUjvaX6NFBLkXvQ6kGEfDVc5eu995YtO/XsJKOUzA5nbCV9aOjI9GDfrsXT89kqplYB1Kv2hhYI4WNi8Jt+R+MxfTTpKq0Ni4PIH1hypRIBxv6GtnFpvCOAkcaBlUQC53nL+ygIHCNMmvxy/2eQt0n1p3xzNDuraVHvypQHuUsY2reIY/x7hQ==</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
 
         private const string ProductName = "TaldoMacro";
-        private const string RevokedUrl = "https://raw.githubusercontent.com/gfmir100/TaldoMacro/main/licenses/revoked.json";
+        private const string RevokedRawUrl = "https://raw.githubusercontent.com/gfmir100/TaldoMacro/main/licenses/revoked.json";
+        private const string RevokedApiUrl = "https://api.github.com/repos/gfmir100/TaldoMacro/contents/licenses/revoked.json?ref=main";
 
         public const string StoreUrl = "https://github.com/gfmir100/TaldoMacro";
         public const string ReleasesUrl = "https://github.com/gfmir100/TaldoMacro/releases";
@@ -283,24 +284,57 @@ namespace TaldoMacro
             try
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                string url = RevokedUrl + "?t=" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture);
-                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "TaldoMacro/" + CurrentVersionText;
-                req.Timeout = timeoutMs;
-                req.ReadWriteTimeout = timeoutMs;
+                string json = null;
 
-                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                // The contents API is fresh; raw.githubusercontent.com can serve
+                // a cached copy for a few minutes.
+                try
                 {
-                    string json = sr.ReadToEnd();
-                    JavaScriptSerializer js = new JavaScriptSerializer();
-                    RevokedPayload data = js.Deserialize<RevokedPayload>(json);
-                    if (data == null) throw new InvalidDataException("Lista de revogação inválida.");
+                    HttpWebRequest api = (HttpWebRequest)WebRequest.Create(RevokedApiUrl);
+                    api.UserAgent = "TaldoMacro/" + CurrentVersionText;
+                    api.Accept = "application/vnd.github+json";
+                    api.Timeout = timeoutMs;
+                    api.ReadWriteTimeout = timeoutMs;
 
-                    Directory.CreateDirectory(AppDataDir);
-                    File.WriteAllText(RevokedCachePath, json, new UTF8Encoding(false));
-                    return true;
+                    using (HttpWebResponse resp = (HttpWebResponse)api.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string body = sr.ReadToEnd();
+                        JavaScriptSerializer js = new JavaScriptSerializer();
+                        GhContent file = js.Deserialize<GhContent>(body);
+                        if (file != null && !string.IsNullOrEmpty(file.content))
+                        {
+                            string b64 = file.content.Replace("\n", "").Replace("\r", "");
+                            json = Encoding.UTF8.GetString(Convert.FromBase64String(b64));
+                        }
+                    }
                 }
+                catch { }
+
+                if (json == null)
+                {
+                    string url = RevokedRawUrl + "?t=" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture);
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                    req.UserAgent = "TaldoMacro/" + CurrentVersionText;
+                    req.Timeout = timeoutMs;
+                    req.ReadWriteTimeout = timeoutMs;
+
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        json = sr.ReadToEnd();
+                    }
+                }
+
+                if (string.IsNullOrEmpty(json)) throw new InvalidDataException("Lista de revogação vazia.");
+
+                JavaScriptSerializer parser = new JavaScriptSerializer();
+                RevokedPayload data = parser.Deserialize<RevokedPayload>(json);
+                if (data == null) throw new InvalidDataException("Lista de revogação inválida.");
+
+                Directory.CreateDirectory(AppDataDir);
+                File.WriteAllText(RevokedCachePath, json, new UTF8Encoding(false));
+                return true;
             }
             catch (Exception ex)
             {
@@ -382,6 +416,16 @@ namespace TaldoMacro
             }
             return Convert.FromBase64String(s);
         }
+
+        [Serializable]
+#pragma warning disable 0649
+        public sealed class GhContent
+        {
+            public string content;
+            public string encoding;
+            public string sha;
+        }
+#pragma warning restore 0649
 
         [Serializable]
 #pragma warning disable 0649
