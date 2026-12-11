@@ -1,0 +1,21 @@
+# Build output
+TinyTaskPro.exe
+*.zip
+
+# Runtime files
+TinyTaskPro.ini
+TinyTaskPro_debug.log
+selftest.txt
+updatecheck.txt
+
+# Test artifacts
+testtarget/
+wait*.png
+*.log
+
+# IDE / OS
+.vs/
+bin/
+obj/
+Thumbs.db
+desktop.ini

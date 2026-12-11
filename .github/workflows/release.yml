@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set version from tag
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $v = $tag.TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Tag invalida: $tag. Use o formato v1.2.3"
+          }
+          $parts = $v.Split('.') + '0'
+          $ver = ($parts[0..3] -join '.')
+          $path = 'src/AssemblyInfo.cs'
+          $text = Get-Content $path -Raw
+          $text = [regex]::Replace($text, 'AssemblyVersion\(".*?"\)', "AssemblyVersion(`"$ver`")")
+          $text = [regex]::Replace($text, 'AssemblyFileVersion\(".*?"\)', "AssemblyFileVersion(`"$ver`")")
+          [IO.File]::WriteAllText((Resolve-Path $path), $text, (New-Object Text.UTF8Encoding($false)))
+          Write-Host "Versao: $ver"
+
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          Compress-Archive -Path TinyTaskPro.exe, README.md -DestinationPath "TinyTaskPro-$tag.zip" -Force
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "TinyTaskPro ${{ github.ref_name }}"
+          body: |
+            ## TinyTaskPro ${{ github.ref_name }}
+
+            Baixe o `TinyTaskPro.exe` e substitua o executavel antigo.
+            O app verifica atualizacoes em **Atualizacoes -> Verificar agora**.
+          files: |
+            TinyTaskPro.exe
+            TinyTaskPro-${{ github.ref_name }}.zip
+          fail_on_unmatched_files: true
