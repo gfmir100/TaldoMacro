@@ -50,6 +50,22 @@ consegue emitir novas licenças com a chave pública atual.
 
 ## 3. Emitir uma licença
 
+### Jeito mais fácil — dois cliques (para leigo)
+
+1. Abra a pasta **Taldo Macro**.
+2. Dê **dois cliques** em **`Gerar-Licenca.cmd`**.
+3. Digite o **nome do cliente** e pressione **Enter**.
+4. Digite os **dias** (ex.: `30`) e pressione **Enter**. Se só der Enter, usa 30.
+5. O arquivo é criado em
+   `C:\Users\Administrator\Documents\TaldoMacro-licenses\keys`.
+6. A pasta abre com o `.key` selecionado e o caminho é copiado.
+7. **Anexe esse arquivo `.key`** na conversa/e-mail para o cliente.
+
+É isso. O cliente abre o `.key` no Bloco de Notas, copia **todo** o conteúdo,
+cola no Taldo Macro e clica em **Ativar licença**.
+
+Para ver as licenças já emitidas, dê dois cliques em **`Listar-Licencas.cmd`**.
+
 ### Opção A — pelo gerenciador local (recomendado)
 
 ```powershell
@@ -130,6 +146,10 @@ data dela (a menos que seja revogada).
 ---
 
 ## 5. Listar e consultar
+
+**Jeito mais fácil:** dê dois cliques em **`Listar-Licencas.cmd`**.
+
+Ou pelo terminal:
 
 ```powershell
 .\manage-licenses.cmd list

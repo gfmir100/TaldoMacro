@@ -179,6 +179,10 @@ ou em **Licença...** no menu.
 
 **Guia completo de gerenciamento:** **[GUIA-LICENCAS.md](GUIA-LICENCAS.md)**.
 
+**Jeito mais fácil (dois cliques):** abra a pasta e execute **`Gerar-Licenca.cmd`**;
+informe o nome e os dias. O `.key` é criado e a pasta abre com ele selecionado.
+Anexe o `.key` ao cliente. Para ver o histórico, execute **`Listar-Licencas.cmd`**.
+
 **Emitir localmente** (recomendado; não expõe a chave na internet):
 
 ```powershell
@@ -278,12 +282,15 @@ TaldoMacro/
   README.md              este manual
   README-GITHUB.md       passo a passo de GitHub, Actions, atualizações e licenças
   GUIA-LICENCAS.md       guia completo de emissão, revogação e gestão
+  Gerar-Licenca.cmd      atalho de dois cliques para emitir licença
+  Listar-Licencas.cmd    atalho para listar as licenças emitidas
   .github/workflows/     release, issue license e revoke license
   licenses/
     revoked.json         lista pública de licenças revogadas
   tools/
     sign-license.ps1     assina uma licença
     manage-licenses.ps1  emite, lista, valida, revoga e desfaz revogação
+    gerar-licenca.ps1    wizard usado pelo Gerar-Licenca.cmd
   src/
     Native.cs            hooks globais e SendInput
     Model.cs             gravação, payload do EXE e INI
