@@ -180,8 +180,12 @@ ou em **Licença...** no menu.
 **Guia completo de gerenciamento:** **[GUIA-LICENCAS.md](GUIA-LICENCAS.md)**.
 
 **Jeito mais fácil (dois cliques):** abra a pasta e execute **`Gerar-Licenca.cmd`**;
-informe o nome e os dias. O `.key` é criado e a pasta abre com ele selecionado.
-Anexe o `.key` ao cliente. Para ver o histórico, execute **`Listar-Licencas.cmd`**.
+informe o nome e os dias. O **código da licença** é copiado para a área de
+transferência (o `.key` fica como backup). Cole o código na conversa/e-mail para
+o cliente. Para ver o histórico, execute **`Listar-Licencas.cmd`**.
+
+> O código tem ~600 caracteres porque inclui a assinatura RSA. O `.key` contém
+> exatamente o mesmo texto; enviar o código dispensa o arquivo.
 
 **Emitir localmente** (recomendado; não expõe a chave na internet):
 

@@ -56,13 +56,17 @@ consegue emitir novas licenças com a chave pública atual.
 2. Dê **dois cliques** em **`Gerar-Licenca.cmd`**.
 3. Digite o **nome do cliente** e pressione **Enter**.
 4. Digite os **dias** (ex.: `30`) e pressione **Enter**. Se só der Enter, usa 30.
-5. O arquivo é criado em
-   `C:\Users\Administrator\Documents\TaldoMacro-licenses\keys`.
-6. A pasta abre com o `.key` selecionado e o caminho é copiado.
-7. **Anexe esse arquivo `.key`** na conversa/e-mail para o cliente.
+5. O **código da licença** é copiado para a área de transferência.
+6. O arquivo `.key` fica salvo em
+   `C:\Users\Administrator\Documents\TaldoMacro-licenses\keys` como backup.
+7. **Cole o código** na conversa/e-mail para o cliente.
 
-É isso. O cliente abre o `.key` no Bloco de Notas, copia **todo** o conteúdo,
-cola no Taldo Macro e clica em **Ativar licença**.
+É isso. O cliente cola o código no Taldo Macro e clica em **Ativar licença**.
+O arquivo `.key` não precisa ser enviado; ele contém exatamente o mesmo texto.
+
+> O código tem cerca de 600 caracteres porque carrega a assinatura RSA e
+> funciona offline. Para um código curto de 12 caracteres, o app precisaria
+> buscar a licença online; não é o padrão.
 
 Para ver as licenças já emitidas, dê dois cliques em **`Listar-Licencas.cmd`**.
 
@@ -129,11 +133,11 @@ O gerenciador local faz o mesmo e ainda registra no controle.
 
 ## 4. Entregar e ativar no cliente
 
-1. Envie o arquivo `.key` por um canal privado (WhatsApp, e-mail, Drive).
+1. Envie o **código** por um canal privado (WhatsApp, e-mail, Drive). Se preferir,
+   envie o arquivo `.key` — é o mesmo conteúdo.
 2. O cliente abre o Taldo Macro.
 3. Na primeira execução, aparece **Taldo Macro — Licença**.
-4. Ele abre o `.key` no Bloco de Notas, copia **todo** o conteúdo, cola no campo
-   e clica **Ativar licença**.
+4. Ele cola o código no campo e clica **Ativar licença**.
 5. Se o app já estiver ativo: clique com o botão direito na barra →
    **Licença...** → cole a nova licença → **Ativar licença**.
 6. A licença fica salva em `%APPDATA%\TaldoMacro\license.key`.

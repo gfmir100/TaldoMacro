@@ -35,20 +35,26 @@ if ($Days -le 0) {
 
 & $manager new -Name $Name -Days $Days
 
-$ledgerPath = Join-Path $env:USERPROFILE "Documents\TaldoMacro-licenses\issued.json"
+$keysDir = Join-Path $env:USERPROFILE "Documents\TaldoMacro-licenses\keys"
 $keyPath = $null
-try {
-    $ledger = @(Get-Content $ledgerPath -Raw | ConvertFrom-Json)
-    if ($ledger.Count -gt 0) { $keyPath = $ledger[$ledger.Count - 1].file }
+if (Test-Path $keysDir) {
+    $newest = Get-ChildItem $keysDir -Filter *.key | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($newest) { $keyPath = $newest.FullName }
 }
-catch { }
 
 Write-Host ""
 Write-Host "O arquivo da licenca foi criado."
 if ($keyPath -and (Test-Path $keyPath)) {
-    Write-Host "Arquivo: $keyPath"
-    try { Set-Clipboard -Value $keyPath } catch { }
-    Write-Host "O caminho do arquivo foi copiado para a area de transferencia."
+    $token = (Get-Content $keyPath -Raw).Trim()
+    Write-Host "Backup: $keyPath"
+    Write-Host "Tamanho do codigo: $($token.Length) caracteres."
+    try {
+        Set-Clipboard -Value $token
+        Write-Host "O CODIGO DA LICENCA foi copiado para a area de transferencia."
+    }
+    catch {
+        Write-Host "Nao foi possivel copiar automaticamente. Abra o arquivo .key e copie o conteudo."
+    }
     if (-not $NoOpen) {
         Start-Process explorer.exe -ArgumentList "/select,`"$keyPath`""
     }
@@ -60,9 +66,9 @@ else {
 
 Write-Host ""
 Write-Host "COMO ENVIAR:"
-Write-Host "  1. Anexe o arquivo .key na conversa/email para o cliente."
-Write-Host "  2. O cliente abre o .key no Bloco de Notas, copia TODO o conteudo,"
-Write-Host "     cola no Taldo Macro e clica em 'Ativar licenca'."
+Write-Host "  1. Cole o CODIGO (ja esta na area de transferencia) na conversa/email."
+Write-Host "  2. O cliente abre o Taldo Macro, cola o codigo e clica em 'Ativar licenca'."
+Write-Host "  3. O arquivo .key fica como backup; nao precisa enviar."
 Write-Host ""
 Write-Host "NUNCA envie a pasta TaldoMacro-keys (chave privada)."
 Write-Host ""

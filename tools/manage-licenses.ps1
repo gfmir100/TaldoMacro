@@ -275,8 +275,8 @@ switch ($Action) {
         Write-Host "  Expira: $($info.expires)"
         Write-Host "  Arquivo: $outFile"
         Write-Host ''
-        Write-Host 'Envie o arquivo .key ao cliente.'
-        Write-Host 'No app: Licenca... -> colar o conteudo -> Ativar licenca.'
+        Write-Host 'Envie o codigo (conteudo do .key) ou o arquivo .key ao cliente.'
+        Write-Host 'No app: Licenca... -> colar o codigo/conteudo -> Ativar licenca.'
         return
     }
 
