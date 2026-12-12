@@ -19,6 +19,7 @@ Windows com .NET Framework 4.8 (já incluído no Windows 10/11).
 | Capturar imagem no cursor (durante a gravação) | **F9** |
 | Parada de emergência | **Pause** ou **Scroll Lock** |
 | Atalhos extras herdados do original | **Ctrl+Shift+Alt+R** (gravar) e **Ctrl+Shift+Alt+P** (reproduzir) |
+| Teclas F1–F12 durante a gravação | **Não são gravadas** (reservadas para os atalhos do app) |
 
 Todos os atalhos de gravação, reprodução e captura podem ser trocados no menu
 (botão direito → **Atalhos**). Se dois atalhos entrarem em conflito, o programa
@@ -41,10 +42,42 @@ avisa e não aplica a troca.
 6. **F8** reproduz. **F8** novamente pausa/continua. **Pause** ou **Scroll Lock**
    param imediatamente.
 7. Botão direito na barra abre o menu: velocidade, repetições, detecção de
-   imagem, arquivos, atalhos, imagem da barra e exportação para EXE.
+   imagem, teclado virtual, arquivos, atalhos, imagem da barra e exportação
+   para EXE.
 
 Cliques na própria barra não são gravados. Durante a gravação a barra não rouba
 o foco da janela alvo.
+
+---
+
+## Teclado virtual (OSK)
+
+O app entende cliques no **Teclado Virtual do Windows** (`C:\Windows\System32\osk.exe`)
+e grava a **tecla** em vez do clique.
+
+- Para gravar: **F12**, abra **Teclado virtual → Abrir Teclado Virtual (OSK)**,
+  clique na tecla desejada (ex.: **Esc**) e pare com **F12**.
+- O status mostra algo como **`OSK: Escape -> tecla`**.
+- Na reprodução a tecla é enviada direto; **não precisa manter o OSK aberto**.
+- Funciona para Esc, Enter, Tab, Espaço, Backspace, Delete, Insert,
+  Home/End, Page Up/Down, setas, letras, dígitos e símbolos.
+- **F1–F12 não são gravadas**, nem pelo teclado físico nem pelo OSK: ficam
+  reservadas para os atalhos do app.
+- Shift/Ctrl/Alt do OSK não geram passo; use o teclado físico. O estado Shift
+  do OSK é aplicado à próxima tecla quando o OSK mostra o símbolo.
+- Para testar sem gravar: **Teclado virtual → Testar tecla Esc** ou
+  **Ctrl+Shift+Alt+E** com o alvo em foco.
+- O OSK e o macro usam a mesma injeção (`SendInput` com scan code); com o alvo
+  em foco, o macro reproduz o mesmo efeito.
+
+---
+
+## Barra de tarefas
+
+O app aparece na barra de tarefas com o ícone e o nome **Taldo Macro**. Clique
+com o botão direito no botão da barra → **Fechar janela** encerra o app (salvando
+as configurações). A barra flutuante continua sempre no topo e não rouba o foco
+da janela alvo.
 
 ---
 
@@ -60,6 +93,9 @@ o foco da janela alvo.
   busca local primeiro e comportamento quando a imagem não é encontrada.
 - **Barra de progresso** e status detalhado (`REC`, `PLAY`, `PAUSADO`, eventos,
   velocidade e repetição).
+- **Teclado virtual (OSK)**: cliques nas teclas do `osk.exe` viram comandos de
+  teclado na reprodução, sem depender do OSK aberto.
+- **Barra de tarefas**: botão com ícone/nome e opção de fechar.
 - **Instância única**, DPI aware e sem roubo de foco.
 - **Exportação para EXE** com a gravação embutida (o EXE se reproduz sozinho ao
   abrir, com a velocidade e as repetições escolhidas).
@@ -258,6 +294,7 @@ TaldoMacro/
     LicenseManager.cs    validação RSA, expiração e revogação
     Protection.cs        detecção de depurador/ferramentas de análise
     LicenseForm.cs       ativação de licença
+    OskHelper.cs         clique no Teclado Virtual vira tecla
     MainForm.cs          barra, gravação, reprodução e menus
     Program.cs           entrada e autoteste
     AssemblyInfo.cs      versão/descrição do EXE

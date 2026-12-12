@@ -25,6 +25,18 @@ $args = @(
     "/r:System.Web.Extensions.dll"
 )
 
+# UI Automation assemblies live in the GAC; csc needs their full paths.
+$gac = Join-Path $env:WINDIR "Microsoft.NET\assembly\GAC_MSIL"
+$uiaClient = Get-ChildItem (Join-Path $gac "UIAutomationClient") -Recurse -Filter "UIAutomationClient.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+$uiaTypes = Get-ChildItem (Join-Path $gac "UIAutomationTypes") -Recurse -Filter "UIAutomationTypes.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+$windowsBase = Get-ChildItem (Join-Path $gac "WindowsBase") -Recurse -Filter "WindowsBase.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $uiaClient -or -not $uiaTypes -or -not $windowsBase) {
+    throw "UI Automation assemblies (UIAutomationClient/Types, WindowsBase) not found in the GAC."
+}
+$args += "/r:$($uiaClient.FullName)"
+$args += "/r:$($uiaTypes.FullName)"
+$args += "/r:$($windowsBase.FullName)"
+
 $icon = Join-Path $src "app.ico"
 if (Test-Path $icon) { $args += "/win32icon:$icon" }
 
@@ -38,6 +50,7 @@ $args += @(
     (Join-Path $src "LicenseManager.cs"),
     (Join-Path $src "Protection.cs"),
     (Join-Path $src "LicenseForm.cs"),
+    (Join-Path $src "OskHelper.cs"),
     (Join-Path $src "MainForm.cs"),
     (Join-Path $src "Program.cs"),
     (Join-Path $src "AssemblyInfo.cs")

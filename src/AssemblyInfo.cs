@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyProduct("Taldo Macro")]
 [assembly: AssemblyCompany("")]
 [assembly: AssemblyCopyright("Recriado a partir do TinyTask 1.77")]
-[assembly: AssemblyVersion("2.0.1.0")]
-[assembly: AssemblyFileVersion("2.0.1.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]

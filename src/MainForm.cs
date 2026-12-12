@@ -30,6 +30,7 @@ namespace TaldoMacro
         private bool _topmost = true;
         private bool _hideCaptions;
         private bool _imageMode = true;
+        private bool _oskKeys = true;
         private int _imageSize = 32;
         private int _imageTol = 85;
         private int _imageTimeout = 5;
@@ -64,6 +65,8 @@ namespace TaldoMacro
         private volatile bool _waitingImage;
         private int _waitStart;
         private bool _skipUp;
+        private bool _oskSuppressUp;
+        private bool _testHotkeyHeld;
         private bool _hasLastMove;
         private int _lastMoveTick;
         private Point _lastMovePt;
@@ -77,7 +80,8 @@ namespace TaldoMacro
 
         // ---- hooks -------------------------------------------------------
         private readonly uint _ownPid;
-        private readonly bool _allowInjected;
+        private readonly bool _allowInjectedMouse;
+        private readonly bool _allowInjectedKeys;
         private IntPtr _keyHook;
         private IntPtr _mouseHook;
         private Native.HookProc _keyProc;
@@ -91,6 +95,7 @@ namespace TaldoMacro
         private readonly System.Windows.Forms.Timer _uiTimer = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer _autoTimer = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer _licenseTimer = new System.Windows.Forms.Timer();
+        private readonly System.Windows.Forms.Timer _testKeyTimer = new System.Windows.Forms.Timer();
         private readonly ContextMenuStrip _ctx = new ContextMenuStrip();
         private Rectangle _rRec, _rPlay, _rStop, _rMenu;
         private int _hover = -1;
@@ -114,11 +119,14 @@ namespace TaldoMacro
         private readonly List<ToolStripMenuItem> _capKeyItems = new List<ToolStripMenuItem>();
         private ToolStripMenuItem _miRecAction, _miPlayAction, _miSpeed, _miLoops;
         private ToolStripMenuItem _miImageMode, _miLocal, _miFallback, _miTopMost, _miCaptions;
+        private ToolStripMenuItem _miOskKeys;
 
         public MainForm()
         {
             _ownPid = (uint)Process.GetCurrentProcess().Id;
-            _allowInjected = Environment.GetEnvironmentVariable("MT_ALLOW_INJECTED") == "1";
+            bool allowAllInjected = Environment.GetEnvironmentVariable("MT_ALLOW_INJECTED") == "1";
+            _allowInjectedMouse = allowAllInjected || Environment.GetEnvironmentVariable("MT_ALLOW_INJECTED_MOUSE") == "1";
+            _allowInjectedKeys = allowAllInjected || Environment.GetEnvironmentVariable("MT_ALLOW_INJECTED_KEYS") == "1";
             _debug = Environment.GetEnvironmentVariable("MT_DEBUG_LOG") == "1";
             _debugPath = Path.Combine(Application.StartupPath, "TaldoMacro_debug.log");
             _ini = new IniFile(Path.Combine(Application.StartupPath, "TaldoMacro.ini"));
@@ -129,7 +137,9 @@ namespace TaldoMacro
 
             Text = "Taldo Macro";
             FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
+            ShowInTaskbar = true;
+            try { this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+            catch { }
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.FromArgb(22, 22, 28);
             TopMost = _topmost;
@@ -166,6 +176,16 @@ namespace TaldoMacro
             _licenseTimer.Interval = 60000;
             _licenseTimer.Tick += delegate { CheckLicenseRuntime(); };
             _licenseTimer.Start();
+
+            _testKeyTimer.Interval = 350;
+            _testKeyTimer.Tick += delegate
+            {
+                _testKeyTimer.Stop();
+                Native.KeyEvent(0x1B, 0x01, false, false);
+                Thread.Sleep(35);
+                Native.KeyEvent(0x1B, 0x01, false, true);
+                ShowToast("Esc enviado");
+            };
         }
 
         protected override CreateParams CreateParams
@@ -174,7 +194,7 @@ namespace TaldoMacro
             {
                 CreateParams cp = base.CreateParams;
                 cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE (never steal focus)
-                cp.ExStyle |= 0x00000080; // WS_EX_TOOLWINDOW
+                cp.ExStyle |= 0x00040000; // WS_EX_APPWINDOW (taskbar button)
                 return cp;
             }
         }
@@ -198,6 +218,7 @@ namespace TaldoMacro
             _topmost = _ini.GetInt("topmost", 1) != 0;
             _hideCaptions = _ini.GetInt("hide_captions", 0) != 0;
             _imageMode = _ini.GetInt("image_mode", 1) != 0;
+            _oskKeys = _ini.GetInt("osk_keys", 1) != 0;
             _imageSize = NormalizeSize(_ini.GetInt("image_size", 32));
             _imageTol = Clamp(_ini.GetInt("image_tolerance", 85), 50, 99);
             _imageTimeout = Clamp(_ini.GetInt("image_timeout", 5), 0, 120);
@@ -229,6 +250,7 @@ namespace TaldoMacro
             _ini.SetInt("topmost", _topmost ? 1 : 0);
             _ini.SetInt("hide_captions", _hideCaptions ? 1 : 0);
             _ini.SetInt("image_mode", _imageMode ? 1 : 0);
+            _ini.SetInt("osk_keys", _oskKeys ? 1 : 0);
             _ini.SetInt("image_size", _imageSize);
             _ini.SetInt("image_tolerance", _imageTol);
             _ini.SetInt("image_timeout", _imageTimeout);
@@ -431,6 +453,20 @@ namespace TaldoMacro
             _miTopMost.Checked = true;
             bar.DropDownItems.Add(_miTopMost);
 
+            ToolStripMenuItem osk = AddTop("Teclado virtual", null);
+            AddSub(osk, "Abrir Teclado Virtual (OSK)", delegate { OpenOsk(); });
+            _miOskKeys = new ToolStripMenuItem("Cliques do OSK viram teclas");
+            _miOskKeys.Click += delegate
+            {
+                _oskKeys = !_oskKeys;
+                SaveSettings();
+                RefreshMenu();
+                ShowToast(_oskKeys ? "Cliques do OSK viram teclas" : "Cliques do OSK serao gravados");
+            };
+            osk.DropDownItems.Add(_miOskKeys);
+            osk.DropDownItems.Add(new ToolStripSeparator());
+            AddSub(osk, "Testar tecla Esc  (Ctrl+Shift+Alt+E)", delegate { QueueEscTest(350); });
+
             ToolStripMenuItem upd = AddTop("Atualizações", null);
             AddSub(upd, "Verificar agora", delegate { CheckUpdates(false); });
             _miUpdateStartup = new ToolStripMenuItem("Verificar ao iniciar");
@@ -532,6 +568,7 @@ namespace TaldoMacro
 
             _miImageMode.Checked = _imageMode;
             _miImageMode.Text = "Captura de imagem (" + HotkeyName(_capVk, _capMods) + ")";
+            _miOskKeys.Checked = _oskKeys;
             _miLocal.Checked = _localFirst;
             _miTopMost.Checked = _topmost;
             _miCaptions.Checked = !_hideCaptions;
@@ -931,6 +968,60 @@ namespace TaldoMacro
         }
 
         // =================================================================
+        // On-screen keyboard (osk.exe)
+        // =================================================================
+        private void OpenOsk()
+        {
+            try
+            {
+                string path = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.System), "osk.exe");
+                Process.Start(path);
+                ShowToast("Teclado Virtual aberto");
+            }
+            catch (Exception ex)
+            {
+                _dialogOpen = true;
+                MessageBox.Show(this, "Nao foi possivel abrir o Teclado Virtual:\r\n" + ex.Message,
+                    "Taldo Macro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                _dialogOpen = false;
+            }
+        }
+
+        private void QueueEscTest(int delay)
+        {
+            _testKeyTimer.Interval = Math.Max(20, delay);
+            _testKeyTimer.Start();
+            ShowToast("Enviando Esc...");
+        }
+
+        /// <summary>Adds the key represented by the clicked OSK button, without the mouse click.</summary>
+        private void AddOskKey(OskKey key)
+        {
+            int now = Math.Max(0, Environment.TickCount - _recStartTick);
+            if (key.Shift) AddRawKeyStep(0x10, 0x2A, false, Math.Max(0, now - 1), true);
+            if (key.Ctrl) AddRawKeyStep(0x11, 0x1D, false, Math.Max(0, now - 1), true);
+            if (key.Alt) AddRawKeyStep(0x12, 0x38, false, Math.Max(0, now - 1), true);
+
+            AddRawKeyStep(key.Vk, key.Scan, key.Extended, now, true);
+            AddRawKeyStep(key.Vk, key.Scan, key.Extended, now + 50, false);
+
+            if (key.Shift) AddRawKeyStep(0x10, 0x2A, false, now + 51, false);
+            if (key.Ctrl) AddRawKeyStep(0x11, 0x1D, false, now + 51, false);
+            if (key.Alt) AddRawKeyStep(0x12, 0x38, false, now + 51, false);
+        }
+
+        private void AddRawKeyStep(int vk, int scan, bool extended, int time, bool down)
+        {
+            Step s = new Step();
+            s.Time = Math.Max(0, time);
+            s.Type = down ? StepType.KeyDown : StepType.KeyUp;
+            s.Data = vk;
+            s.Flags = (scan & 0xFFFF) | (extended ? 0x10000 : 0);
+            _rec.Steps.Add(s);
+        }
+
+        // =================================================================
         // Layout / painting
         // =================================================================
         private void UpdateBarSize()
@@ -1279,6 +1370,8 @@ namespace TaldoMacro
             _recStartTick = Environment.TickCount;
             _hasLastMove = false;
             ClearClickSuppression();
+            _oskSuppressUp = false;
+            _testHotkeyHeld = false;
             _recording = true;
             _paused = false;
             _stopFlag = false;
@@ -1296,6 +1389,8 @@ namespace TaldoMacro
             _rec.CreatedTicks = DateTime.Now.Ticks;
             DebugLog("record STOP steps=" + _rec.Steps.Count + " suppressUntil=" + _suppressUntil);
             ClearClickSuppression();
+            _oskSuppressUp = false;
+            _testHotkeyHeld = false;
             RefreshStatus();
             Invalidate();
             ShowToast(_rec.Steps.Count > 0
@@ -2010,7 +2105,7 @@ namespace TaldoMacro
                 {
                     Native.KBDLLHOOKSTRUCT k = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
                     bool injected = (k.flags & 0x10) != 0;
-                    if (!injected || _allowInjected)
+                    if (!injected || _allowInjectedKeys)
                     {
                         if (HandleHotkey((int)k.vkCode, down)) return (IntPtr)1;
                         if (_recording && !_playing) RecordKey(k, down);
@@ -2068,6 +2163,22 @@ namespace TaldoMacro
                 if (vk == 0x50) { TogglePlayPause(); return true; }
             }
 
+            // Test Esc in the focused target: Ctrl+Shift+Alt+E.
+            if (down && ctrl && shift && alt && vk == 0x45)
+            {
+                if (!_testHotkeyHeld)
+                {
+                    _testHotkeyHeld = true;
+                    QueueEscTest(50);
+                }
+                return true;
+            }
+            if (!down && vk == 0x45 && _testHotkeyHeld)
+            {
+                _testHotkeyHeld = false;
+                return true;
+            }
+
             // Emergency stop: Pause / Scroll Lock.
             if (vk == 0x13 || vk == 0x91)
             {
@@ -2088,10 +2199,19 @@ namespace TaldoMacro
         private void RecordKey(Native.KBDLLHOOKSTRUCT k, bool down)
         {
             if (_dialogOpen || IsOwnForeground()) return;
+
+            int vk = (int)(k.vkCode & 0xFF);
+            // F1-F12 are reserved for the app hotkeys/recording; never record them.
+            if (vk >= 0x70 && vk <= 0x7B)
+            {
+                DebugLog("F-key ignored vk=0x" + vk.ToString("X2"));
+                return;
+            }
+
             int scan = (int)k.scanCode;
             bool extended = (k.flags & 0x01) != 0;
             int flags = (scan & 0xFFFF) | (extended ? 0x10000 : 0);
-            AddStep(down ? StepType.KeyDown : StepType.KeyUp, 0, 0, (int)(k.vkCode & 0xFF), flags);
+            AddStep(down ? StepType.KeyDown : StepType.KeyUp, 0, 0, vk, flags);
         }
 
         private bool IsOwnForeground()
@@ -2107,7 +2227,7 @@ namespace TaldoMacro
             {
                 Native.MSLLHOOKSTRUCT m = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
                 bool injected = (m.flags & 0x01) != 0;
-                if ((!injected || _allowInjected) && _recording && !_playing)
+                if ((!injected || _allowInjectedMouse) && _recording && !_playing)
                 {
                     RecordMouse(wParam.ToInt32(), m);
                 }
@@ -2119,6 +2239,44 @@ namespace TaldoMacro
         {
             Point pt = new Point(m.pt.X, m.pt.Y);
             if (Bounds.Contains(pt)) return; // ignore our own toolbar
+
+            if (_oskKeys && OskHelper.IsPointInOsk(pt))
+            {
+                if (msg == 0x201)
+                {
+                    OskKey oskKey;
+                    bool mapped = OskHelper.TryMapClick(pt, out oskKey);
+                    if (mapped)
+                    {
+                        AddOskKey(oskKey);
+                        ShowToast("OSK: " + oskKey.Label + " -> tecla");
+                        DebugLog("OSK key label=" + oskKey.Label +
+                                 " vk=0x" + oskKey.Vk.ToString("X2") +
+                                 " scan=0x" + oskKey.Scan.ToString("X2") +
+                                 " ext=" + oskKey.Extended);
+                    }
+                    else
+                    {
+                        string label = (oskKey != null && oskKey.Label != null) ? oskKey.Label : "tecla nao reconhecida";
+                        ShowToast("OSK: " + label);
+                        DebugLog("OSK unmapped " + label);
+                    }
+                    _oskSuppressUp = true;
+                    return;
+                }
+                if (msg == 0x202)
+                {
+                    _oskSuppressUp = false;
+                    return;
+                }
+                return; // ignore moves/wheel/other buttons over the OSK
+            }
+
+            if (_oskSuppressUp && msg == 0x202)
+            {
+                _oskSuppressUp = false;
+                return;
+            }
 
             switch (msg)
             {
@@ -2235,6 +2393,7 @@ namespace TaldoMacro
             _uiTimer.Stop();
             _autoTimer.Stop();
             _licenseTimer.Stop();
+            _testKeyTimer.Stop();
             if (_playThread != null && _playThread.IsAlive)
             {
                 try { _playThread.Join(800); } catch { }
